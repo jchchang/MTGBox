@@ -113,3 +113,15 @@ export function versionNote(c) {
   if (promo.length) bits.push(promo.join(' ').replace(/_/g, ' '));
   return bits.join(' · ');
 }
+
+/* A Scryfall printing isn't the same thing as a card you can buy: Judgment
+   Sylvan Safekeeper is one printing, but its regular and foil copies are
+   hundreds of dollars apart. Lists therefore expand printings into one
+   variation per finish, always in Normal, Foil, Etched order. */
+export function variationsOf(prints) {
+  const order = ['nonfoil', 'foil', 'etched'];
+  return prints.flatMap(card => [
+    ...order.filter(f => card.finishes.includes(f)),
+    ...card.finishes.filter(f => !order.includes(f)),
+  ].map(finish => ({ card, finish })));
+}

@@ -215,3 +215,4 @@ table.prices a.ext{display:inline-grid;place-items:center;width:30px;height:30px
 code{background:var(--surface2);padding:1px 6px;border-radius:6px;font-size:13px}
 ol.steps{padding-left:20px;margin:8px 0;display:grid;gap:6px;font-size:14.5px;color:#d5dce6}
 .svgic{display:inline-grid;place-items:center;line-height:0}
+.badge.foil{color:var(--gold);border-color:#5b4a1f;background:#2a2113}

@@ -49,7 +49,7 @@ ok('Q1 typo typeahead', await p.locator('#pane-search .suggest button').first().
 await p.locator('#pane-search .suggest button').first().click();
 await p.locator('#pane-search .version').first().waitFor({ timeout: 30000 });
 const versions = await p.locator('#pane-search .version').count();
-await p.getByRole('button', { name: 'Magic 2010 146' }).click();
+await p.getByRole('button', { name: 'Magic 2010 146 Normal' }).click();
 await p.waitForTimeout(600);
 let body = await text();
 for (const s of ['Magic 2010','TCGplayer Market','TCGplayer Low','MTGGoldfish','Card Kingdom','Dragon Shield','Cardmarket'])
@@ -59,7 +59,7 @@ const hrefs = await p.locator('#pane-search table.prices a.ext').evaluateAll(a =
 for (const host of ['tcgplayer.com','mtggoldfish.com','cardkingdom.com','mtg.dragonshield.com','cardmarket.com'])
   assert.ok(hrefs.some(h => h.includes(host)), `no ${host} link`);
 assert.ok(!/buy|cart/i.test(await p.locator('#pane-search').innerText().then(s=>s.replace('MTGBox has no cart.','').replace(/buylist/gi,''))), 'buy option found');
-ok('Q1/Q4/Q5.2 versions and vendor prices, links only', `${versions} versions; ${(body.match(/TCG market[^\n]+/)||[])[0]}`);
+ok('Q1/Q4/Q5.2 versions and vendor prices, links only', `${versions} variations; ${(body.match(/TCG market[^\n]+/)||[])[0]}`);
 console.log((await p.locator('#pane-search table.prices').innerText()).replace(/\n+/g,' | '));
 assert.ok(body.includes("You don’t have this card yet"));
 
@@ -244,7 +244,7 @@ body = await p.locator('.sheet').innerText();
 assert.match(body, /Scanned Lightning Bolt/);
 assert.match(body, /Already yours/);
 assert.match(body, /PRICES FOR THIS PRINTING/);
-assert.match(body, /VERSIONS? — TAP ONE/);
+assert.match(body, /VARIATIONS? — TAP ONE/);
 ok('Q5.4/Q6 scan opens the search popup', (body.match(/The camera read[^\n]*/) || [])[0]);
 await p.screenshot({ path:'test-results/scan.png' });
 await p.locator('.sheet').getByRole('button', { name:'Close' }).click();

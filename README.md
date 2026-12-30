@@ -9,7 +9,7 @@ A Magic: The Gathering collection and Commander deck web app built for an iPhone
 1. Open the link above. On iPhone, tap Share → **Add to Home Screen** so it behaves like an app.
 2. Go to **Profile** and follow the three steps there. They create a GitHub token with only `gist` ticked, and you paste it in once. A new phone with the same token picks up the same collection.
 3. Without signing in, everything still saves in the browser. Closing it loses nothing.
-4. **Search** a name — typos are fine — then tap a version to see TCGplayer market and low, MTGGoldfish, Card Kingdom, Dragon Shield and Cardmarket. The ↗ beside a price opens that site's page for the printing.
+4. **Search** a name — typos are fine — then tap a Normal, Foil or Etched variation to see TCGplayer market and low, MTGGoldfish, Card Kingdom, Dragon Shield and Cardmarket. The ↗ beside a price opens that site's page for the printing.
 5. **Scan** a card or use a photo. Recognition runs on the phone, and the card pops up exactly as it would from Search.
 6. Before you add anything, MTGBox says whether the card is already in a binder, list or deck, and which printing.
 7. In a deck, open **Legality & bracket**. MTGBox checks the Commander rules and gives the bracket with the cards that decided it.
@@ -19,7 +19,7 @@ A Magic: The Gathering collection and Commander deck web app built for an iPhone
 
 | Area | Details |
 |---|---|
-| Search | Ten closest names as you type, ranked over the whole catalog, so transpositions and word order don't matter. Every paper printing, with prices. |
+| Search | Ten closest names as you type, ranked over the whole catalog, so transpositions and word order don't matter. Every paper printing expanded into Normal, Foil and Etched variations, each priced separately. |
 | Collection | Binders for owned cards and lists for wants, totals, filters, sorting, an eye to view and a pencil to modify each copy. |
 | Decks | Commander, main deck and maybeboard, mana curve, missing cards against your binders, legality and bracket. |
 | Scan | Live camera or photo, title recognition on-device, then the standard card popup. |

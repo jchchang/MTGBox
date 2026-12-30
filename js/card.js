@@ -5,11 +5,11 @@
 // inside a binder uses the same finder with the same versions and prices
 // (Q2). One component means those four places can't drift apart.
 import { h, toast, pips, titleCase, icon } from './util.js';
-import { cardNames, printingsOf, trimCard, finishLabel, versionNote } from './scryfall.js';
+import { cardNames, printingsOf, trimCard, finishLabel, versionNote, variationsOf } from './scryfall.js';
 import { bestNames } from './names.js';
 import { loadShards, priceFor, money, SOURCES, linkForSource, externalLinks,
          sourceLabel, SPLITS_FINISH } from './prices.js';
-import { data, whereIs, addItem, createGroup } from './store.js';
+import { data, whereIs, ownsVariation, addItem, createGroup } from './store.js';
 import { CONDITIONS } from './interop.js';
 
 /* Price text that can refresh in place. When Profile changes the reference
@@ -59,9 +59,11 @@ export function pricesTable(card, getFinish) {
         SPLITS_FINISH.has(s.id) ? null : h('div', { class: 'tiny muted' }, 'all finishes')),
       h('td', { class: 'amt' },
         live(h('span'), priceText(card, getFinish, s.id))),
-      h('td', { class: 'go' },
-        h('a', { class: 'ext', href: linkForSource(card, s.id), target: '_blank',
-                 rel: 'noopener', 'aria-label': `${card.name} on ${s.label}` }, '↗'))))),
+      h('td', { class: 'go' }, (() => {
+        const a = h('a', { class: 'ext', target: '_blank', rel: 'noopener',
+          'aria-label': `${card.name} on ${s.label}` });
+        return live(a, () => { a.href = linkForSource(card, s.id, getFinish()); return '↗'; });
+      })())))),
     h('div', { class: 'tiny muted', style: { paddingTop: '8px' } },
       '↗ opens that site’s page for this printing. MTGBox has no cart. ',
       h('a', { href: links.scryfall, target: '_blank', rel: 'noopener' }, 'Scryfall ↗')));
@@ -113,37 +115,50 @@ export async function renderDetail(host, name, { preset = null, printingId = nul
   state.finish = state.card.finishes.includes(data.settings.finish)
     ? data.settings.finish : state.card.finishes[0];
 
+  const variations = variationsOf(prints);
   const detail = h('div');
   const versions = h('div', { class: 'versions' });
   host.replaceChildren(detail,
-    h('h2', { class: 'section' }, `${prints.length} version${prints.length > 1 ? 's' : ''} — tap one`),
+    h('h2', { class: 'section' },
+      `${prints.length} printing${prints.length > 1 ? 's' : ''} · ${variations.length} variation${variations.length > 1 ? 's' : ''} — tap one`),
     versions);
 
-  const paintVersions = () => versions.replaceChildren(...prints.map(p =>
-    h('button', { class: `version${p.id === state.card.id ? ' on' : ''}`,
-                  'aria-label': `${p.setName} ${p.cn}`,
-                  onclick: () => { select(p); detail.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
+  const paintVersions = () => versions.replaceChildren(...variations.map(({ card: p, finish }) =>
+    h('button', { class: `version${p.id === state.card.id && finish === state.finish ? ' on' : ''}`,
+                  'aria-label': `${p.setName} ${p.cn} ${finishLabel(finish)}`,
+                  onclick: () => { select(p, finish); detail.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
       h('img', { src: p.img, alt: '', loading: 'lazy' }),
       h('div', { class: 'meta' },
         h('div', { class: 'set' }, p.setName),
         h('div', { class: 'small muted' },
           `${p.set.toUpperCase()} · #${p.cn} · ${p.rarity}${versionNote(p) ? ` · ${versionNote(p)}` : ''}`),
-        h('div', { class: 'tiny muted' },
-          whereIs(p.oid, p.id).some(x => x.exact) ? '✓ you own this printing' : '')),
+        h('div', { class: 'row', style: { marginTop: '4px' } },
+          h('span', { class: `badge${finish === 'nonfoil' ? '' : ' foil'}` }, finishLabel(finish)),
+          ownsVariation(p.id, finish)
+            ? h('span', { class: 'tiny muted' }, '✓ you own this variation') : null)),
       h('div', { class: 'nums' },
-        h('div', { class: 'price ref' }, live(h('span'),
-          priceText(p, p.finishes.includes(state.finish) ? state.finish : p.finishes[0]))),
-        h('div', { class: 'tiny muted' }, live(h('span'), () => sourceLabel(data.settings.reference))),
+        h('div', { class: 'price ref' }, live(h('span'), priceText(p, finish))),
+        h('div', { class: 'tiny muted' }, live(h('span'), () =>
+          sourceLabel(data.settings.reference)
+          + (SPLITS_FINISH.has(data.settings.reference) ? '' : ' · all finishes'))),
         h('div', { class: 'tiny muted' },
-          'TCG ', live(h('span'), priceText(p, 'nonfoil', 'tcg_market')),
-          ' / low ', live(h('span'), priceText(p, 'nonfoil', 'tcg_low')))))));
+          'TCG ', live(h('span'), priceText(p, finish, 'tcg_market')),
+          // TCGplayer's low is product-level. It belongs on the regular
+          // row, or on a sole finish, but a $7.99 regular listing must
+          // never sit beside a $324.99 foil as though it were the foil low.
+          finish === 'nonfoil' || p.finishes.length === 1
+            ? h('span', {}, ' / low ', live(h('span'), priceText(p, finish, 'tcg_low')))
+            : null)))))
 
-  function select(card) {
+  function select(card, finish = null) {
     state.card = card;
-    // A foil-only first printing shouldn't make every later version foil.
-    if (!state.finishChosen || !card.finishes.includes(state.finish))
+    if (finish && card.finishes.includes(finish)) {
+      state.finish = finish; state.finishChosen = true;
+    } else if (!state.finishChosen || !card.finishes.includes(state.finish)) {
+      // A foil-only first printing shouldn't make every later version foil.
       state.finish = card.finishes.includes(data.settings.finish)
         ? data.settings.finish : card.finishes[0];
+    }
     paintDetail(); paintVersions();
   }
   state.select = select;
@@ -180,7 +195,8 @@ export async function renderDetail(host, name, { preset = null, printingId = nul
           h('h2', {}, c.name),
           h('div', { class: 'small muted' }, c.type),
           h('div', { class: 'small muted', style: { marginTop: '4px' } },
-            `${c.setName} · ${c.set.toUpperCase()} #${c.cn}`),
+            `${c.setName} · ${c.set.toUpperCase()} #${c.cn} · `,
+            live(h('span'), () => finishLabel(state.finish))),
           h('div', { class: 'row', style: { marginTop: '7px', flexWrap: 'wrap' } },
             pips(c.ci),
             c.gc ? h('span', { class: 'badge warn' }, 'Game Changer') : null,
@@ -193,7 +209,9 @@ export async function renderDetail(host, name, { preset = null, printingId = nul
             h('div', { class: 'tiny muted' },
               live(h('span'), () => sourceLabel(data.settings.reference)),
               ' · TCG market ', live(h('span'), priceText(c, () => state.finish, 'tcg_market')),
-              ' · low ', live(h('span'), priceText(c, 'nonfoil', 'tcg_low')))))),
+              live(h('span'), () => state.finish === 'nonfoil' || c.finishes.length === 1
+                ? ' · low ' : ' · low (all finishes) '),
+              live(h('span'), priceText(c, () => state.finish, 'tcg_low')))))),
       c.oracle ? h('div', { class: 'oracle card', style: { marginTop: '13px' } }, c.oracle) : null,
       h('div', { style: { marginTop: '13px' } }, owned),
       h('h2', { class: 'section' }, 'Add this printing'),

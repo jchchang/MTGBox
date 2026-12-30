@@ -68,6 +68,9 @@ export function whereIs(oracleId, printingId) {
   return hits;
 }
 export const ownsOracle = oid => whereIs(oid, null).some(h => h.kind !== 'list');
+export const ownsVariation = (printingId, finish) =>
+  [...data.binders, ...data.decks].some(g => g.items.some(
+    i => i.card.id === printingId && i.finish === finish));
 
 export function addItem(kind, groupId, card, opts = {}) {
   const group = findGroup(kind, groupId);

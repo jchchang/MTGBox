@@ -33,9 +33,9 @@ export const SOURCES = [
 export const sourceLabel = id => SOURCES.find(s => s.id === id)?.short || id;
 
 const num = v => (v == null || v === '' ? null : Number(v));
-/** One price, honouring finish. Sources that don't split finishes
- *  (Low, Median, Goldfish) say so instead of quietly passing off the
- *  normal price as a foil price. */
+/** One price, honouring finish. Only TCGplayer's product-level low and
+ *  median don't split finishes; the UI labels those honestly rather than
+ *  quietly passing a regular listing off as a foil price. */
 export function priceFor(card, finish = 'nonfoil', source = 'tcg_market') {
   const r = rowFor(card) || {};
   const live = card.live || {};
@@ -47,9 +47,11 @@ export function priceFor(card, finish = 'nonfoil', source = 'tcg_market') {
       return usd(r.tm ?? r.u ?? num(live.usd));
     case 'tcg_low': return usd(r.low ?? null);
     case 'tcg_median': return usd(r.med ?? null);
-    case 'goldfish': return usd(r.gf ?? null);
+    case 'goldfish':
+      return usd(finish === 'etched' ? r.gfe ?? null
+        : finish === 'foil' ? r.gff ?? null : r.gf ?? null);
     case 'cardkingdom': return usd(finish === 'nonfoil' ? r.ck ?? null : r.ckf ?? null);
-    case 'ck_buylist': return usd(r.ckb ?? null);
+    case 'ck_buylist': return usd(finish === 'nonfoil' ? r.ckb ?? null : r.ckbf ?? null);
     case 'cardmarket': {
       const a = finish === 'nonfoil' ? (r.e ?? num(live.eur)) : (r.ef ?? num(live.eur_foil));
       return a == null ? null : { amount: a, currency: 'EUR' };
@@ -58,7 +60,7 @@ export function priceFor(card, finish = 'nonfoil', source = 'tcg_market') {
   }
 }
 export const SPLITS_FINISH = new Set(
-  ['tcg_market', 'dragonshield', 'cardkingdom', 'cardmarket']);
+  ['tcg_market', 'dragonshield', 'goldfish', 'cardkingdom', 'ck_buylist', 'cardmarket']);
 
 /* Currency. Taiwanese shops usually quote NT$ off TCGplayer, so MTGBox can
    show everything converted; rates are cached and the app still works if
@@ -103,15 +105,17 @@ export function totalOf(items, settings) {
 }
 
 /** Detail pages only. MTGBox has no cart and no buy buttons (Q5.2). */
-export function externalLinks(card) {
+export function externalLinks(card, finish = 'nonfoil') {
   const r = rowFor(card) || {};
   const dsName = card.name.split(' // ')[0].replace(/[^A-Za-z0-9]/g, '');
   return {
     tcg_market: card.tcg ? `https://www.tcgplayer.com/product/${card.tcg}`
       : `https://www.tcgplayer.com/search/magic/product?q=${encodeURIComponent(card.name)}`,
-    goldfish: r.gfu ? `https://www.mtggoldfish.com${r.gfu}`
+    goldfish: (finish === 'etched' ? r.gfue : finish === 'foil' ? r.gfuf : r.gfu)
+      ? `https://www.mtggoldfish.com${finish === 'etched' ? r.gfue : finish === 'foil' ? r.gfuf : r.gfu}`
       : `https://www.mtggoldfish.com/q?query_string=${encodeURIComponent(card.name)}`,
-    cardkingdom: r.cku ? `https://www.cardkingdom.com/${r.cku}`
+    cardkingdom: (finish === 'nonfoil' ? r.cku : r.ckuf || r.cku)
+      ? `https://www.cardkingdom.com/${finish === 'nonfoil' ? r.cku : r.ckuf || r.cku}`
       : `https://www.cardkingdom.com/catalog/search?search=basic&filter%5Bname%5D=${encodeURIComponent(card.name)}`,
     dragonshield: `https://mtg.dragonshield.com/card/${card.set}_${card.cn}_${dsName}`,
     cardmarket: card.cm
@@ -120,8 +124,8 @@ export function externalLinks(card) {
     scryfall: card.scry || `https://scryfall.com/card/${card.set}/${card.cn}`,
   };
 }
-export function linkForSource(card, source) {
-  const l = externalLinks(card);
+export function linkForSource(card, source, finish = 'nonfoil') {
+  const l = externalLinks(card, finish);
   return { tcg_low: l.tcg_market, tcg_median: l.tcg_market,
            ck_buylist: l.cardkingdom }[source] || l[source] || l.scryfall;
 }

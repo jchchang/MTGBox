@@ -9,7 +9,7 @@ import { h, toast, sheet, download, pips, titleCase, icon } from './util.js';
 import { data, save, createGroup, removeGroup, findGroup, whereIs } from './store.js';
 import { loadShards, priceFor, money, totalOf, sourceLabel } from './prices.js';
 import { live, priceText, renderDetail, createFinder, refreshPrices } from './card.js';
-import { trimCard, collection, printingsOf, finishLabel } from './scryfall.js';
+import { trimCard, collection, printingsOf, finishLabel, variationsOf } from './scryfall.js';
 import { toManaBoxCSV, deckToText, parseCSV, rowsToEntries, parseTextList,
          CONDITIONS, LANGUAGES } from './interop.js';
 import { validateCommander, bracketOf, deckStats, BRACKETS } from './rules.js';
@@ -63,18 +63,23 @@ export function editItem(group, item, kind, repaint) {
         btn.textContent = 'Loading versions…';
         const all = (await printingsOf(item.card.name)).map(trimCard);
         await loadShards([item.card.oid]);
-        prints.replaceChildren(h('h2', { class: 'section' }, 'Change to this printing'),
-          h('div', { class: 'versions' }, all.map(p =>
-            h('button', { class: `version${p.id === item.card.id ? ' on' : ''}`,
-              onclick: () => { item.card = p;
-                if (!p.finishes.includes(item.finish)) item.finish = p.finishes[0];
-                save(); s.close(); repaint(); toast(`Printing changed to ${p.set.toUpperCase()} #${p.cn}`); } },
+        prints.replaceChildren(h('h2', { class: 'section' }, 'Change to this variation'),
+          h('div', { class: 'versions' }, variationsOf(all).map(({ card: p, finish: chosen }) =>
+            h('button', { class: `version${p.id === item.card.id && chosen === item.finish ? ' on' : ''}`,
+              'aria-label': `${p.setName} ${p.cn} ${finishLabel(chosen)}`,
+              onclick: () => { item.card = p; item.finish = chosen;
+                save(); s.close(); repaint();
+                toast(`Variation changed to ${p.set.toUpperCase()} #${p.cn} ${finishLabel(chosen)}`); } },
               h('img', { src: p.img, alt: '', loading: 'lazy' }),
               h('div', { class: 'meta' }, h('div', { class: 'set' }, p.setName),
-                h('div', { class: 'small muted' }, `${p.set.toUpperCase()} · #${p.cn}`)),
-              h('div', { class: 'nums' }, live(h('span', { class: 'price' }), priceText(p)))))));
+                h('div', { class: 'small muted' }, `${p.set.toUpperCase()} · #${p.cn}`),
+                h('div', { style: { marginTop: '4px' } },
+                  h('span', { class: `badge${chosen === 'nonfoil' ? '' : ' foil'}` },
+                    finishLabel(chosen)))),
+              h('div', { class: 'nums' },
+                live(h('span', { class: 'price' }), priceText(p, chosen)))))));
         btn.remove();
-      } }, 'Change printing…'),
+      } }, 'Change printing or finish…'),
     prints,
     h('button', { class: 'primary', onclick: () => {
         item.qty = Math.max(0, Number(qty.value) || 0);

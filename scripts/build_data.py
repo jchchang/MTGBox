@@ -13,7 +13,7 @@ Sources
   Scryfall bulk default_cards   TCGplayer market (usd), Cardmarket (eur)
   Card Kingdom pricelist API    retail + buylist, normal and foil
   TCGplayer search              lowest and median listing per product
-  MTGGoldfish set pages         paper price per set/collector number
+  MTGGoldfish All Cards pages   normal/foil/etched paper prices
   Scryfall oracle tags          mass land denial, extra turns
   Commander Spellbook           known two-card combos
 Dragon Shield ships no price of its own: its app's default provider is
@@ -119,8 +119,7 @@ def card_kingdom():
         if f"ck{suffix}" in row:
             continue
         row[f"ck{suffix}"] = float(x["price_retail"])
-        if not foil:
-            row["ckb"] = float(x["price_buy"])
+        row[f"ckb{suffix}"] = float(x["price_buy"])
         row[f"cku{suffix}"] = x["url"]
     print("card kingdom printings", len(out), "as of", d["meta"]["created_at"], flush=True)
     return out
@@ -190,14 +189,25 @@ class _Cards(HTMLParser):
     def __init__(self):
         super().__init__()
         self.cards = []
+        self.all_cards = None
 
     def handle_starttag(self, tag, attrs):
         d = dict(attrs)
+        if tag == "a" and (d.get("href") or "").endswith("/All+Cards"):
+            self.all_cards = d["href"]
         if d.get("data-react-class") == "CardsContainer":
             try:
                 self.cards += json.loads(d["data-react-props"])["cards"]
             except (ValueError, KeyError):
                 pass
+
+
+def _goldfish_finish(c):
+    # Goldfish calls etched copies foil and puts the distinction in the
+    # subset; Scryfall treats etched as its own finish, and so must we.
+    if "etched" in (c.get("subset_id") or ""):
+        return "etched"
+    return "foil" if c.get("foil") or c.get("finish") == "foil" else "nonfoil"
 
 
 def goldfish(codes):
@@ -212,6 +222,19 @@ def goldfish(codes):
             return code, []
         p = _Cards()
         p.feed(html)
+        # The set landing page is only the main regular subset. Its
+        # All Cards sibling carries foils, etched and special treatments;
+        # Judgment Safekeeper's foil simply doesn't exist on the former.
+        if p.all_cards:
+            try:
+                html = fetch("https://www.mtggoldfish.com" + p.all_cards,
+                             timeout=45, tries=2).decode("utf-8", "ignore")
+                every = _Cards()
+                every.feed(html)
+                if every.cards:
+                    return code, every.cards
+            except Exception:  # noqa: BLE001 - main subset beats nothing
+                pass
         return code, p.cards
 
     with cf.ThreadPoolExecutor(6) as ex:
@@ -224,10 +247,16 @@ def goldfish(codes):
                 price = paper.get("current_price")
                 if price is None or c.get("card_num") is None:
                     continue
-                key = f"{code}|{c['card_num']}|{_norm(c['display_name'])}"
-                out.setdefault(key, [float(price),
-                                     (c.get("links") or {}).get("default", "")])
-    print("goldfish printings", len(out), flush=True)
+                key = (f"{code}|{c['card_num']}|{_norm(c['display_name'])}"
+                       f"|{_goldfish_finish(c)}")
+                # A serialized or promo row can share a collector number;
+                # prefer the ordinary treatment when both claim one key.
+                rank = 2 if c.get("subset_id") == "serialized" else 0
+                old = out.get(key)
+                if old is None or rank < old[2]:
+                    out[key] = [float(price),
+                                (c.get("links") or {}).get("default", ""), rank]
+    print("goldfish variations", len(out), flush=True)
     return out
 
 
@@ -284,7 +313,7 @@ def main():
         if n < floor:
             sys.exit(f"refusing to publish: {label} only returned {n}")
     shards = {h: {} for h in "0123456789abcdef"}
-    stats = {"printings": 0, "tcg_low": 0, "ck": 0, "goldfish": 0}
+    stats = {"printings": 0, "tcg_low": 0, "ck": 0, "goldfish": 0, "goldfishFoil": 0}
     for c in cards:
         p, row = c.get("prices") or {}, {}
         for src, dst in (("usd", "u"), ("usd_foil", "uf"), ("usd_etched", "ue"),
@@ -302,9 +331,17 @@ def main():
         if c["id"] in ck:
             row.update(ck[c["id"]]); stats["ck"] += 1
         num = re.match(r"\d+", str(c["collector_number"]))
-        g = gf.get(f"{c['set']}|{int(num.group())}|{_norm(c['name'])}") if num else None
-        if g:
-            row["gf"], row["gfu"] = g[0], g[1]; stats["goldfish"] += 1
+        if num:
+            found = False
+            for finish, suffix in (("nonfoil", ""), ("foil", "f"), ("etched", "e")):
+                g = gf.get(f"{c['set']}|{int(num.group())}|{_norm(c['name'])}|{finish}")
+                if g:
+                    row[f"gf{suffix}"], row[f"gfu{suffix}"] = g[0], g[1]
+                    found = True
+                    if finish != "nonfoil":
+                        stats["goldfishFoil"] += 1
+            if found:
+                stats["goldfish"] += 1
         if row and c.get("oracle_id"):
             shards[c["oracle_id"][0]][c["id"]] = row
             stats["printings"] += 1
