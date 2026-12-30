@@ -1,0 +1,4 @@
+{"name":"mtgbox","private":true,"type":"module",
+ "description":"MTG collection and Commander deck web app",
+ "scripts":{"test":"node tests/unit.mjs","serve":"python3 -m http.server 4173","data":"python3 scripts/build_data.py"},
+ "devDependencies":{"playwright-core":"^1.57.0"}}

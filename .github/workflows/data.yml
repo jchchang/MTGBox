@@ -1,0 +1,24 @@
+name: Refresh prices and Commander lists
+on:
+  schedule: [{ cron: "17 9 * * *" }]   # daily, and never on the hour
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: mtgbox-data
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Build the price and rules snapshot
+        run: python3 scripts/build_data.py
+      - name: Publish it if anything changed
+        run: |
+          git config user.name "MTGBox data job"
+          git config user.email "actions@github.com"
+          git add data
+          git diff --cached --quiet && { echo "Prices unchanged."; exit 0; }
+          git commit -m "Prices and Commander lists, $(date -u +%F)"
+          git push
