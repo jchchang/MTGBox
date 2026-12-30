@@ -39,8 +39,9 @@ const shard = {
 };
 
 const browser = await chromium.launch({ executablePath: exe });
-const p = await browser.newPage({ viewport: { width: 390, height: 844 },
-  isMobile: true, hasTouch: true });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 },
+  isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+const p = await ctx.newPage();
 p.on('pageerror', e => { console.log('PAGEERROR', e.message); process.exitCode = 1; });
 await p.route('https://api.scryfall.com/**', route => {
   const url = route.request().url();
