@@ -1,10 +1,10 @@
 {
- "updated": "2026-12-30",
+ "updated": "2026-12-31",
  "stats": {
-  "printings": 103777,
-  "tcg_low": 101306,
+  "printings": 103776,
+  "tcg_low": 100326,
   "ck": 98641,
-  "goldfish": 70346,
-  "goldfishFoil": 49065
+  "goldfish": 70345,
+  "goldfishFoil": 49066
  }
 }
